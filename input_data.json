@@ -1,0 +1,18 @@
+{
+  "source_nucleus": "104Cd",
+  "target_nucleus": "103Ag",
+  "datasets": [
+    {
+      "method": "Experimental",
+      "vector": [25, 11, 8.9, 0.53]
+    },
+    {
+      "method": "GLEKPN",
+      "vector": [10.6, 12.7, 1.6, 10.8]
+    },
+    {
+      "method": "jj45pna",
+      "vector": [3.5, 3.7, 3, 2.5]
+    }
+  ]
+}
