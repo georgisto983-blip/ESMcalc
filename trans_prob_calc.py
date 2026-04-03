@@ -6,6 +6,8 @@ import json
 import webbrowser
 import os
 from pathlib import Path
+import tkinter as tk
+from tkinter import ttk
 
 
 def load_json_file(path):
@@ -134,134 +136,125 @@ def get_transition_labels():
 
 
 def show_results_gui(title, labels, results_dict):
-    """Generate and display results in an HTML table ready for PDF export.
-    results_dict: {'method_name': list_of_values, ...}
-    """
+    """Display results in a Tkinter GUI with toggle for experimental data only."""
     
-    # Generate HTML content
-    html_content = f"""
-    <!DOCTYPE html>
-    <html lang="en">
-    <head>
-        <meta charset="UTF-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>B(E2) Results</title>
-        <style>
-            body {{
-                font-family: Arial, sans-serif;
-                margin: 20px;
-                background-color: #f5f5f5;
-            }}
-            .container {{
-                max-width: 1000px;
-                margin: 0 auto;
-                background-color: white;
-                padding: 30px;
-                border-radius: 8px;
-                box-shadow: 0 2px 4px rgba(0,0,0,0.1);
-            }}
-            h1 {{
-                text-align: center;
-                color: #333;
-                font-size: 18px;
-                margin-bottom: 30px;
-            }}
-            table {{
-                width: 100%;
-                border-collapse: collapse;
-                margin-top: 20px;
-            }}
-            th {{
-                background-color: #4CAF50;
-                color: white;
-                padding: 12px;
-                text-align: center;
-                border: 1px solid #ddd;
-            }}
-            td {{
-                padding: 10px;
-                text-align: center;
-                border: 1px solid #ddd;
-            }}
-            tr:nth-child(even) {{
-                background-color: #f9f9f9;
-            }}
-            tr:hover {{
-                background-color: #f0f0f0;
-            }}
-            .footer {{
-                text-align: center;
-                margin-top: 30px;
-                font-size: 12px;
-                color: #666;
-            }}
-            @media print {{
-                body {{
-                    margin: 0;
-                    background-color: white;
-                }}
-                .container {{
-                    box-shadow: none;
-                    padding: 0;
-                }}
-            }}
-        </style>
-    </head>
-    <body>
-        <div class="container">
-            <h1>{title}</h1>
-            <table>
-                <thead>
-                    <tr>
-                        <th>J<sub>i</sub></th>
-                        <th>J<sub>f</sub></th>
-"""
+    root = tk.Tk()
+    root.title("B(E2) Results")
+    root.geometry("1000x620")
+
+    # Apply modern style
+    style = ttk.Style(root)
+    style.theme_use("clam")
+    style.configure("Treeview",
+                    font=("Consolas", 11),
+                    rowheight=26,
+                    fieldbackground="#f4f6f8",
+                    background="#ffffff",
+                    foreground="#333333")
+    style.configure("Treeview.Heading",
+                    font=("Helvetica", 12, "bold"),
+                    foreground="#000000",
+                    background="#d9e4f5")
+    style.map("Treeview", background=[("selected", "#2a82d6")], foreground=[("selected", "#ffffff")])
+
+    # Title label
+    title_label = tk.Label(root, text=title, font=("Helvetica", 18, "bold"), bg="#e9eef5", fg="#1a1a1a")
+    title_label.pack(fill=tk.X, pady=(0, 8), padx=10)
     
-    # Add method headers
+    # Frame for controls
+    control_frame = tk.Frame(root)
+    control_frame.pack(pady=5)
+    
+    # Toggle button
+    toggle_var = tk.BooleanVar(value=False)  # False = show all, True = experimental only
+    toggle_button = tk.Checkbutton(control_frame, text="Show Experimental Data Only", variable=toggle_var, command=lambda: update_table())
+    toggle_button.pack()
+    
+    # Frame for table
+    table_frame = tk.Frame(root)
+    table_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+    
+    # Treeview for table
+    columns = ["J_i", "J_f"] + list(results_dict.keys())
+    tree = ttk.Treeview(table_frame, columns=columns, show="headings", height=16, selectmode='browse')
+
+    # Alternating row colors
+    tree.tag_configure('oddrow', background='#ffffff')
+    tree.tag_configure('evenrow', background='#eef4fb')
+    tree.tag_configure('nanrow', background='#fff2e5')
+    
+    # Define headings
+    tree.heading("J_i", text="Jᵢ")
+    tree.heading("J_f", text="Jᶠ")
     for method in results_dict.keys():
-        html_content += f"                        <th>B(E2) {method} [W.u.]</th>\n"
+        tree.heading(method, text=f"B(E2) {method} [W.u.]")
     
-    html_content += """                    </tr>
-                </thead>
-                <tbody>
-"""
+    # Column widths and alignment
+    tree.column("J_i", width=70, anchor="center")
+    tree.column("J_f", width=70, anchor="center")
+    for method in results_dict.keys():
+        tree.column(method, width=140, anchor="center")
     
-    # Add table rows
-    num_transitions = len(labels)
-    for i, (ji, jf) in enumerate(labels):
-        html_content += f"""                    <tr>
-                        <td>{ji}</td>
-                        <td>{jf}</td>
-"""
-        for method, values in results_dict.items():
-            html_content += f"                        <td>{values[i]:.2f}</td>\n"
-        html_content += "                    </tr>\n"
+    # Scrollbars
+    v_scrollbar = ttk.Scrollbar(table_frame, orient=tk.VERTICAL, command=tree.yview)
+    h_scrollbar = ttk.Scrollbar(table_frame, orient=tk.HORIZONTAL, command=tree.xview)
+    tree.configure(yscrollcommand=v_scrollbar.set, xscrollcommand=h_scrollbar.set)
     
-    html_content += """                </tbody>
-            </table>
-            <div class="footer">
-                <p>Generated by Talmi Procedure Calculator</p>
-            </div>
-        </div>
-    </body>
-    </html>
-    """
+    tree.grid(row=0, column=0, sticky="nsew")
+    v_scrollbar.grid(row=0, column=1, sticky="ns")
+    h_scrollbar.grid(row=1, column=0, sticky="ew")
     
-    # Save HTML file
-    output_file = 'B_E2_results.html'
-    with open(output_file, 'w') as f:
-        f.write(html_content)
+    table_frame.grid_rowconfigure(0, weight=1)
+    table_frame.grid_columnconfigure(0, weight=1)
     
-    print(f'\n>>> HTML file generated: {output_file}')
+    def update_table():
+        # Clear existing items
+        for item in tree.get_children():
+            tree.delete(item)
+        
+        # Determine which methods to show
+        if toggle_var.get():
+            # Show only Experimental
+            methods_to_show = ["Experimental"] if "Experimental" in results_dict else list(results_dict.keys())
+        else:
+            # Show all
+            methods_to_show = list(results_dict.keys())
+        
+        # Update columns
+        tree["columns"] = ["J_i", "J_f"] + methods_to_show
+        tree["show"] = "headings"
+        
+        # Update headings
+        tree.heading("J_i", text="Jᵢ")
+        tree.heading("J_f", text="Jᶠ")
+        tree.column("J_i", width=70, anchor="center")
+        tree.column("J_f", width=70, anchor="center")
+        for method in methods_to_show:
+            tree.heading(method, text=f"B(E2) {method} [W.u.]")
+            tree.column(method, width=140, anchor="center")
+        
+        # Insert data
+        for i, (ji, jf) in enumerate(labels):
+            values = [ji, jf]
+            has_nan = False
+            for method in methods_to_show:
+                val = results_dict[method][i]
+                if val is None or (isinstance(val, float) and math.isnan(val)):
+                    values.append("n/a")
+                    has_nan = True
+                else:
+                    values.append(f"{val:.2f}")
+
+            row_tag = 'evenrow' if i % 2 == 0 else 'oddrow'
+            if has_nan:
+                row_tag = 'nanrow'
+
+            tree.insert("", tk.END, values=values, tags=(row_tag,))
     
-    # Try to open in default browser
-    try:
-        abs_path = os.path.abspath(output_file)
-        webbrowser.open('file://' + abs_path)
-        print('>>> Opening in default browser...')
-    except Exception as e:
-        print(f'>>> Could not auto-open browser: {e}')
-        print(f'>>> Manually open: {os.path.abspath(output_file)}')
+    # Initial table population
+    update_table()
+    
+    root.mainloop()
 
 
 def main(input_file='input_data.json', weights_file='weighting_factors.json'):
